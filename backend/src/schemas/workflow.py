@@ -15,3 +15,12 @@ class CaseForm(BaseModel):
 
 class ReviewForm(BaseModel):
     note: str = Field(min_length=1, max_length=500)
+
+
+class ReconcileOpenForm(BaseModel):
+    page_size: int = Field(default=20, ge=1, le=200)
+
+
+class ReconcilePageForm(BaseModel):
+    # 上一页返回的 next_cursor；首次开查由 POST /reconciliation/scans 直接给第一页。
+    cursor: int = Field(ge=0)

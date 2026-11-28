@@ -1,5 +1,5 @@
-from sqlalchemy import (JSON, Column, ForeignKey, Integer, MetaData, String,
-                        Table, Text)
+from sqlalchemy import (JSON, Boolean, Column, ForeignKey, Integer, MetaData,
+                        String, Table, Text, UniqueConstraint)
 
 schema = MetaData()
 users = Table('accounts', schema,
@@ -38,3 +38,28 @@ audit = Table('audit_events', schema,
     Column('action', String(32), nullable=False),
     Column('reference', String(50), nullable=False),
     Column('created_at', String(32), nullable=False))
+# 班结对账开查标记：高水位线（high_water_run_id）冻结开查时已办结的最大单号，
+# 之后才办结的单即便业务单号更小也不进本批，留待下次开查。
+reconciliation_scans = Table('reconciliation_scans', schema,
+    Column('id', Integer, primary_key=True),
+    Column('token', String(40), nullable=False, unique=True),
+    Column('page_size', Integer, nullable=False),
+    Column('opened_at', String(32), nullable=False),
+    # 开查时已办结（complete）的最大 run id；没有任何办结单时为 0。
+    Column('high_water_run_id', Integer, nullable=False),
+    Column('finished', Boolean, nullable=False, default=False),
+    Column('created_by', String(40), nullable=False),
+    Column('created_at', String(32), nullable=False))
+# 每页游标与已固化结果的元数据。同一页重试时直接回放固化内容，不重新取数。
+reconciliation_scan_pages = Table('reconciliation_scan_pages', schema,
+    Column('id', Integer, primary_key=True),
+    Column('scan_id', ForeignKey('reconciliation_scans.id'), nullable=False, index=True),
+    Column('page_no', Integer, nullable=False),
+    # 本页的起始游标（上一页末单号；首页为 0）。同一开查下每个游标只对应一页，
+    # 因此同一游标重试可精确回放，且不会与上一页的 last_run_id 冲突。
+    Column('from_cursor', Integer, nullable=False),
+    Column('last_run_id', Integer, nullable=False),
+    Column('final', Boolean, nullable=False, default=False),
+    Column('items', JSON, nullable=False),
+    Column('created_at', String(32), nullable=False),
+    UniqueConstraint('scan_id', 'from_cursor', name='uq_scan_cursor'))
